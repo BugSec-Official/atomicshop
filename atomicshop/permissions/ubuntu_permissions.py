@@ -2,7 +2,6 @@ import os
 import stat
 import contextlib
 import subprocess
-import getpass
 
 # Import pwd only on linux.
 if os.name == 'posix':
@@ -19,107 +18,6 @@ def get_sudo_executer_username() -> str:
         return os.environ['SUDO_USER']
     else:
         return ''
-
-
-def detect_current_user(
-        optional_env_user_var: str = 'CUSTOM_SCRIPTED_USER'
-) -> str:
-    """
-    Try to robustly determine the 'real' installing user.
-
-    Priority:
-      1. FDB_INSTALL_USER env var (explicit override).
-      2. If running as root with sudo: use SUDO_USER.
-      3. Otherwise: use effective uid.
-      4. Fallbacks: getpass.getuser() / $USER.
-
-    :param optional_env_user_var: str, name of the environment variable that can override the user detection.
-    :return: str, username.
-    """
-
-    # 1. Explicit override for weird environments (CI, containers, etc.)
-    env_user = os.getenv(optional_env_user_var)
-    if env_user:
-        return env_user
-
-    # 2. If we are root, prefer the sudo caller if any
-    try:
-        euid = os.geteuid()
-    except AttributeError:  # non-POSIX, very unlikely here
-        euid = None
-
-    if euid == 0:
-        sudo_user = os.environ.get("SUDO_USER")
-        if sudo_user:
-            return sudo_user
-
-    # 3. Normal case: effective uid -> username
-    if euid is not None:
-        try:
-            return pwd.getpwuid(euid).pw_name
-        except Exception:
-            pass
-
-    # 4. Fallbacks that don’t depend on utmp/tty
-    try:
-        return getpass.getuser()
-    except Exception:
-        return os.environ.get("USER", "unknown")
-
-
-def set_executable(file_path: str):
-    """
-    Function sets the executable permission on a file.
-    Equivalent to: chmod +x <file_path>
-
-    :param file_path: str, path to the file.
-    :return:
-    """
-
-    # os.chmod(file_path, os.stat(file_path).st_mode | 0o111)
-    os.chmod(file_path, os.stat(file_path).st_mode | stat.S_IXUSR)
-
-
-def set_trusted_executable(file_path: str):
-    """
-    Function sets the executable permission on a file and marks it as trusted.
-    :param file_path: str, path to the file.
-    :return:
-    """
-
-    # Check if the file exists
-    if not os.path.exists(file_path):
-        raise FileNotFoundError(f"The file does not exist: {file_path} ")
-
-    # Execute the `gio set` command
-    subprocess.run(
-        ["gio", "set", file_path, "metadata::trusted", "true"],
-        check=True
-    )
-
-
-def set_xfce_exe_checksum(desktop_file_path):
-    # Expand `~` to the full home directory path
-    desktop_file_path = os.path.expanduser(desktop_file_path)
-
-    # Ensure the file exists
-    if not os.path.exists(desktop_file_path):
-        raise FileNotFoundError(f"The file does not exist: {desktop_file_path} ")
-
-    # Calculate the SHA256 checksum of the file
-    result = subprocess.run(
-        ["sha256sum", desktop_file_path],
-        stdout=subprocess.PIPE,
-        check=True,
-        text=True
-    )
-    checksum = result.stdout.split()[0]
-
-    # Set the metadata::xfce-exe-checksum attribute using `gio`
-    subprocess.run(
-        ["gio", "set", "-t", "string", desktop_file_path, "metadata::xfce-exe-checksum", checksum],
-        check=True
-    )
 
 
 def change_file_owner(file_path: str, username: str):
