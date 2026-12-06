@@ -1,6 +1,9 @@
 <!-- HISTORY -->
 ## History
 
+* 3.14.31 - 06.12.2026
+  * Removed unused code. Modules: 'file_io/xmls', 'venvs', 'wrappers/dockerw', 'wrappers/pipw'. Functions: basics/booleans 'convert_string_to_bool'; basics/bytes_arrays 'find_position', 'read_bytes_from_position'; basics/classes 'get_list_of_classes_in_module'; basics/lists 'get_the_most_frequent_element_from_list'; basics/numbers 'convert_bytes_to_readable'; basics/strings 'multiple_splits_by_delimiters'; file_io/jsons 'convert_json_string_to_dict'; filesystem 'get_home_directory', 'get_file_name_with_extension', 'remove_empty_directories', 'move_folder_contents_to_folder', 'find_duplicates_by_hash', 'is_any_file_in_list_open_by_process', 'is_file_open_by_process', 'create_ubuntu_desktop_shortcut'; permissions/ubuntu_permissions 'detect_current_user', 'set_executable', 'set_trusted_executable', 'set_xfce_exe_checksum'; process 'execute_with_live_output'; wrappers/psutilw/memories 'get_total_ram'; wrappers/ubuntu_terminal 'install_packages'. Code that imports any of these must keep its own copy.
+  * Dependencies - 'dkinst' and 'docker' removed; 'rich==14.2.0' added as a direct dependency (it is imported by mitm/engines/create_module_template and wrappers/ubuntu_terminal).
 * 3.14.30 - 24.11.2026
   * wrappers/socketw/dns_server, mitm/config_static, mitm/mitm_main - DNS requests that are forwarded to the forwarding DNS service are sent from a pool of up to 50 threads, so a forwarding service that does not answer no longer delays the answers to other DNS requests (before, all requests waited, up to 30 seconds per unanswered request). Each attempt waits 2 seconds (was 5) and there are 2 attempts (was 6); if the forwarding service does not answer, the request is sent to the fallback '1.1.1.1'. The values are in config_static.DNSServer ('forwarding_dns_service_timeout', 'dns_service_retries', 'forwarding_dns_service_fallback_ipv4_list'), not in config.toml.
 * 3.14.29 - 16.11.2026

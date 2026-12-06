@@ -30,12 +30,3 @@ def is_only_1_true_in_list(
         # If no True values and no_raise_if_all_false is True, just pass silently
         # print("No conditions are True (but raise_if_all_false is set to False).")
         pass
-
-
-def convert_string_to_bool(string: str) -> bool:
-    if string.lower() == 'true':
-        return True
-    elif string.lower() == 'false':
-        return False
-    else:
-        raise ValueError(f"The value '{string}' is not a boolean.")

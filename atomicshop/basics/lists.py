@@ -104,16 +104,6 @@ def sort_list_by_another_list(list_of_strings_to_sort, list_of_strings_to_sort_b
     return sorted(list_of_strings_to_sort, key=sort_key)
 
 
-def get_the_most_frequent_element_from_list(list_instance: list[str]) -> str:
-    """
-    This function will return the most frequent element from the list.
-    :param list_instance: list.
-    :return: string.
-    """
-
-    return max(set(list_instance), key=list_instance.count)
-
-
 def copy_list_of_mutable_objects(list_instance: list) -> list:
     """
     This function will copy the list of mutable objects. Meaning that all the mutable objects inside will be copied

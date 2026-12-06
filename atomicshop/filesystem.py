@@ -12,7 +12,7 @@ import subprocess
 
 import psutil
 
-from .basics import strings, list_of_dicts, list_of_classes
+from .basics import strings, list_of_classes
 from .file_io import file_io
 from . import hashing, datetimes, print_api
 
@@ -67,35 +67,6 @@ FILE_NAME_REPLACEMENT_DICT: dict = {
 
 # class TimeCouldNotBeFoundInFileNameError(Exception):
 #     pass
-
-
-def get_home_directory(return_sudo_user: bool = False) -> str:
-    """
-    Returns the home directory of the current user or the user who invoked sudo.
-
-    :param return_sudo_user: bool, if 'False', then the function will return the home directory of the user who invoked
-        sudo (if the script was invoked with sudo).
-        If 'True', then the function will return the home directory of the current user, doesn't matter if the script
-        was invoked with sudo or not, if so home directory of the sudo user will be returned.
-    """
-
-    def return_home_directory_of_current_user():
-        """
-        Returns the home directory of the current user.
-        """
-        return os.path.expanduser('~')
-
-    # Check if the script is run using sudo
-    if 'SUDO_USER' in os.environ:
-        # If 'return_sudo_user' is set to 'True', return the home directory of the sudo user.
-        if return_sudo_user:
-            return_home_directory_of_current_user()
-        else:
-            # Get the home directory of the user who invoked sudo
-            return os.path.expanduser(f"~{os.environ['SUDO_USER']}")
-
-    # Get the current user's home directory
-    return return_home_directory_of_current_user()
 
 
 def create_empty_file(file_path: str) -> None:
@@ -159,16 +130,6 @@ def add_object_to_path(path: str, object_string: str) -> str:
     """
 
     return os.path.join(path, object_string)
-
-
-def get_file_name_with_extension(file_path: str) -> str:
-    """
-    The function will return file name with extension of the file.
-
-    :param file_path: string, full file path.
-    :return: string.
-    """
-    return str(Path(file_path).name)
 
 
 def get_file_name_without_extension(file_path: str) -> str:
@@ -355,36 +316,6 @@ def clear_directory(directory: str) -> tuple[list[str], list[str]]:
             directory_paths.append(item_path)
 
     return file_paths, directory_paths
-
-
-def remove_empty_directories(directory_path: str) -> list[str]:
-    """
-    Recursively removes empty directories in the given path, including the given path if it is empty.
-
-    :param directory_path: The starting directory path to check and remove empty directories.
-    """
-    if not os.path.isdir(directory_path):
-        # print(f"Path '{directory_path}' is not a directory or does not exist.")
-        return []
-
-    removed_directories: list = []
-    # Iterate through the directory contents
-    for root, dirs, files in os.walk(directory_path, topdown=False):
-        for directory in dirs:
-            dir_path = os.path.join(root, directory)
-            # Check if the directory is empty
-            if not os.listdir(dir_path):
-                os.rmdir(dir_path)
-                removed_directories.append(dir_path)
-                # print(f"Removed empty directory: {dir_path}")
-
-    # Finally, check if the top-level directory is empty
-    if not os.listdir(directory_path):
-        os.rmdir(directory_path)
-        removed_directories.append(directory_path)
-        # print(f"Removed top-level empty directory: {path}")
-
-    return removed_directories
 
 
 def create_directory(directory_fullpath: str):
@@ -722,44 +653,6 @@ def move_top_level_files_from_folder_to_folder(
     for source_item in top_level_files:
         # Move each item to the destination directory
         move_file(source_file_path=source_item, target_directory=target_directory, overwrite=overwrite)
-
-
-def move_folder_contents_to_folder(
-        source_directory: str,
-        target_directory: str,
-        overwrite: bool = True
-):
-    """
-    The function moves all the contents of the source directory to the target directory.
-    If target directory is inside the source directory, this folder will be skipped.
-
-    :param source_directory: string, full path to source directory.
-    :param target_directory: string, full path to target directory.
-    :param overwrite: boolean, if 'True', then the function will overwrite the files if they exist.
-    """
-
-    # Make sure the destination directory exists, if not create it
-    os.makedirs(target_directory, exist_ok=True)
-
-    # Move contents of the source directory to the destination directory
-    for item in os.listdir(source_directory):
-        s = os.path.join(source_directory, item)
-        d = os.path.join(target_directory, item)
-
-        # if the target directory is inside the source directory, skip it
-        if os.path.abspath(target_directory).startswith(os.path.abspath(s)):
-            continue
-
-        if os.path.isdir(s):
-            if os.path.exists(d) and not overwrite:
-                raise FileExistsError(f"Directory already exists: {d}. Skipping due to overwrite=False.")
-            else:
-                shutil.move(s, d)
-        else:
-            if os.path.exists(d) and not overwrite:
-                raise FileExistsError(f"File {d} already exists. Skipping due to overwrite=False.")
-            else:
-                shutil.move(s, d)
 
 
 def copy_file(
@@ -1236,67 +1129,6 @@ def change_last_modified_date_of_file(file_path: str, new_date: float) -> None:
     os.utime(file_path, (new_date, new_date))
 
 
-def find_duplicates_by_hash(
-        directory_path: str,
-        recursive: bool = False,
-        add_binary: bool = False,
-        raise_on_found: bool = False
-) -> tuple[list, list]:
-    """
-    The function will find duplicates in a directory by hash of the file.
-
-    :param directory_path: string, full path to directory to search for duplicates.
-    :param recursive: boolean.
-    :param add_binary: boolean, if 'True', then the function will add the binary of the file to the output list.
-    :param raise_on_found: boolean, if 'True', then the function will raise an exception if duplicates were found.
-
-    :return: list of all files, list of duplicates
-    """
-
-    # Get all the files.
-    files: list = get_paths_from_directory(
-        directory_path, get_file=True, recursive=recursive, add_file_binary=add_binary)
-
-    same_hash_files: list = list()
-    # Check if there are files that have exactly the same hash.
-    for atomic_path in files:
-        # Create a list of files that have the same hash for current 'firmware'.
-        current_run_list: list = list()
-        for atomic_path_compare in files:
-            # Add all the 'firmware_compare' that have the same hash to the list.
-            if (atomic_path.hash == atomic_path_compare.hash and
-                    atomic_path.path != atomic_path_compare.path):
-                # Check if current 'firmware' is already in the 'same_hash_files' list. If not, add 'firmware_compare'
-                # to the 'current_run_list'.
-                if not any(list_of_dicts.is_value_exist_in_key(
-                        list_of_dicts=test_hash, key='path', value_to_match=atomic_path.path) for
-                           test_hash in same_hash_files):
-                    current_run_list.append({
-                        'path': atomic_path_compare.path,
-                        'hash': atomic_path_compare.hash
-                    })
-
-        if current_run_list:
-            # After the iteration of the 'firmware_compare' finished and the list is not empty, add the 'firmware'
-            # to the list.
-            current_run_list.append({
-                'path': atomic_path.path,
-                'hash': atomic_path.hash
-            })
-            same_hash_files.append(current_run_list)
-
-    # If there are files with the same hash, print them and raise an exception.
-    if same_hash_files and raise_on_found:
-        # Raise exception for the list of lists.
-        message = f'Files with the same hash were found:\n'
-        for same_hash in same_hash_files:
-            message += f'{same_hash}\n'
-
-        raise ValueError(message)
-
-    return files, same_hash_files
-
-
 def convert_windows_to_linux_path(
         windows_path: str,
         convert_drive: bool = True,
@@ -1591,47 +1423,6 @@ def is_any_file_in_directory_opened_by_process(directory_path: str) -> bool:
     return False
 
 
-def is_any_file_in_list_open_by_process(file_paths_list: list[str]) -> bool:
-    """
-    The function checks if any file in the list is opened by any running process.
-
-    :param file_paths_list: list of strings, full paths to files.
-    :return: boolean, if 'True', then at least one file in the list is locked.
-    """
-
-    for file_path in file_paths_list:
-        if is_file_open_by_process(file_path):
-            return True
-    return False
-
-
-def is_file_open_by_process(file_path: str) -> bool:
-    """
-    The function checks if the file is opened in any of the running processes.
-
-    :param file_path: string, full path to file.
-    :return: boolean, if 'True', then the file is locked.
-    """
-
-    # If the file doesn't exist, or it is not a file, it's not locked.
-    if not os.path.isfile(file_path):
-        return False
-
-    # Iterate over all running processes
-    for proc in psutil.process_iter(['pid', 'name']):
-        try:
-            # List open files for the process
-            proc_open_files = proc.open_files()
-            for file in proc_open_files:
-                if file.path == file_path:
-                    return True
-        except (psutil.AccessDenied, psutil.NoSuchProcess):
-            # Ignore processes that can't be accessed
-            continue
-
-    return False
-
-
 def get_download_directory(
         place: Literal[
             'temp',
@@ -1752,100 +1543,3 @@ def find_file(file_name: str, directory_path: str):
             if filename == file_name:
                 return os.path.join(dir_path, filename)
     return None
-
-
-def create_ubuntu_desktop_shortcut(
-        file_path: str = None,
-        shortcut_name: str = None,
-        command: str = None,
-        working_directory: str = None,
-        icon_path: str = None,
-        terminal: bool = False,
-        comment: str = "Shortcut to execute the Python script",
-        categories: str = "Utility",
-        set_executable: bool = False,
-        set_trusted: bool = False,
-        set_xfce_exe_checksum: bool = False
-):
-    """
-    Create a desktop shortcut on Ubuntu.
-    Either file_path or command must be specified.
-
-    :param file_path: string, The file_path to execute when the shortcut is clicked.
-        Example2: '/path/to/script.sh'
-    :param shortcut_name: string, The name of the shortcut.
-        Example: 'My Python Script'
-        Result: 'My Python Script.desktop'
-    :param command: string, The command to execute when the shortcut is clicked.
-        Example: 'python3 /path/to/script.py'
-    :param working_directory: string, The working directory for the command.
-        If None, the command will be executed in the same script's directory.
-    :param icon_path: string, The path to the icon file.
-    :param terminal: boolean, If True, the command will be executed in a terminal.
-    :param comment: string, A comment to describe the shortcut.
-    :param categories: string, The categories of the shortcut.
-    :param set_executable: boolean, If True, the shortcut will be made executable.
-    :param set_trusted: boolean, If True, the shortcut will be marked as trusted.
-        This is needed for GNOME.
-    :param set_xfce_exe_checksum: boolean, If True, the shortcut will be made safe executable for XFCE.
-
-    :return: None
-    """
-
-    if not file_path and not command:
-        raise ValueError("Either 'file_path' or 'command' must be specified.")
-    if command and file_path:
-        raise ValueError("Only one of 'file_path' or 'command' can be specified.")
-    if command and not shortcut_name:
-        raise ValueError("The 'shortcut_name' must be specified when 'command' is used.")
-
-    from .permissions import ubuntu_permissions
-
-    # Get the user's directory.
-    desktop_dir = os.path.expanduser("~/Desktop")
-
-    if not working_directory and file_path:
-        working_directory = os.path.dirname(file_path)
-
-    if not shortcut_name:
-        shortcut_name: str = Path(file_path).stem
-
-    if command:
-        executable: str = command
-    elif file_path:
-        executable: str = file_path
-    else:
-        raise ValueError("Either 'file_path' or 'command' must be specified.")
-
-    # Full path to the .desktop file
-    shortcut_path = os.path.join(desktop_dir, f"{shortcut_name}.desktop")
-
-    # Generate the content for the .desktop file
-    desktop_entry = [
-        "[Desktop Entry]",
-        "Version=1.0",
-        "Type=Application",
-        f"Name={shortcut_name}",
-        f"Exec={executable}",
-        f"Path={working_directory}" if working_directory else "",
-        f"Icon={icon_path}" if icon_path else "",
-        f"Terminal={'true' if terminal else 'false'}",
-        f"Comment={comment}",
-        f"Categories={categories};",
-    ]
-
-    # Write the .desktop file
-    with open(shortcut_path, "w") as shortcut_file:
-        shortcut_file.write("\n".join(line for line in desktop_entry if line))  # Skip empty lines
-
-    # Make the .desktop file executable
-    if set_executable:
-        ubuntu_permissions.set_executable(shortcut_path)
-
-    # Mark the .desktop file as trusted
-    if set_trusted:
-        ubuntu_permissions.set_trusted_executable(shortcut_path)
-
-    # Make the .desktop file safe executable for XFCE
-    if set_xfce_exe_checksum:
-        ubuntu_permissions.set_xfce_exe_checksum(shortcut_path)
